@@ -1,0 +1,10 @@
+package {
+    name = "container_layer"
+    version = "0.1.0"
+    license = "MIT"
+}
+dependencies {}
+dev_dependencies {}
+build { entry = "container_layer.k" output = "build" }
+test { directory = "tests" }
+verification { directory = "verification" }
