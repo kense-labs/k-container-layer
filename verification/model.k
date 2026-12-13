@@ -48,7 +48,7 @@ fn main() {
     // 816..831 (16): fuse-overlayfs mount options injection guard
     let ov_lows: const u8[:][] = [
         "/var/s1", "/a/b/c", "/var/s1,rw", "/var/s1:inject",
-        "relative/path", "/var/../etc", "/var/ s1", ""
+        "relative/path", "/var/../etc", "/var/ s1", "",
     ];
     for li in 8 {
         for same_uw in 2 {
@@ -91,7 +91,7 @@ fn main() {
         "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-",
         "/var/store/0123456789abcdfghijklmnpqrsvwxyz-busybox",
         "/nix/store/A123456789abcdfghijklmnpqrsvwxyz-upper",
-        ""
+        "",
     ];
     for i in 16 {
         let ok = container_layer::nix_store_path_valid(nix_paths[i]);
