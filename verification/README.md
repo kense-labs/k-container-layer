@@ -1,19 +1,19 @@
 # 有限域契约验证
 
-- 实现提交 `31ae8ef0cc092ef962c0dab403a11c668743fcea`，工具 `k v0.4.1-65-gaa152f5 (runtime ad0b647c1a57)`
-- [端到端程序](../tests/e2e.k) 通过。验证范围为将未压缩或 gzip USTAR 层应用到内存文件视图。检查解压后 DiffID、头校验和、重复路径、路径边界、大小和层顺序。支持普通文件、目录、白化删除和不透明目录，整层成功后才更新。限 64 MiB、每层 1024 项、合并后 4096 项。不写宿主文件，不保留属主权限，不支持链接、PAX、设备或 zstd。
-- [独立判据及枚举](model.k) 生成 800 个观察值，期望为真的有 560 个，为假的有 240 个。
-- 输入边界为四种更新方式、五档旧长度、四档新长度、十档预算，检查文件内容、目录边界和失败回滚。另用离线生成的 gzip 归档测试两层叠加、路径穿越拒绝、重复文件、CRC 与 DiffID 错误。模型覆盖内存合并，不证明解压器。
-- 契约文件 SHA-256 为 `2c3233141a5d877f6429e46a1d2fcfcd4cfdc7d4e5529a06e6155b37b44abd08`。
+- 实现提交 `f7eba066deca25745bb960539229aeb5851fd060`，工具 `k v0.4.1-65-gaa152f5 (runtime ad0b647c1a57)`
+- [端到端程序](../tests/e2e.k) 通过。验证范围为解包校验 OCI tar/gzip 文件层与白名单覆盖，并新增面向 stargz-snapshotter、fuse-overlayfs-snapshotter/v2、zfs/v2 与 nix-snapshotter 的 eStargz 尾部解析、overlayfs 挂载选项防注入、ZFS 快照名及 Nix Store 路径校验。
+- [独立判据及枚举](model.k) 生成 864 个观察值，期望为真的有 572 个，为假的有 292 个。
+- 输入边界为保留原 800 项层覆盖与预算判据，新增 16 项 eStargz 尾部、16 项 fuse-overlayfs 挂载防注入、16 项 ZFS 引用及 16 项 Nix Store 路径判据，共 864 项。
+- 契约文件 SHA-256 为 `9de58a5969c2fe8c1cb3da4f1f45541c2bdecfe0ad3db47a3b2316a94bae7b61`。
 
 ## 结果
 
 ```text
-states: 1599 generated, 800 distinct, 0 left on queue, depth 2
-actions (times enabled): Done=799 Evaluate=799
+states: 1727 generated, 864 distinct, 0 left on queue, depth 2
+actions (times enabled): Done=863 Evaluate=863
 VERDICT: PASS
-states: 1601 generated, 801 distinct, 0 left on queue, depth 2
-actions (times enabled): Done=800 Evaluate=800
+states: 1729 generated, 865 distinct, 0 left on queue, depth 2
+actions (times enabled): Done=864 Evaluate=864
 VERDICT: PASS
 ```
 
@@ -21,7 +21,7 @@ TLC 穷举前 N−1 和全部 N 个观察值。每个编号由 K 测试程序的
 
 ## 反例
 
-在临时副本把 `c.size > budget - buf.len` 改为 `c.size >= budget - buf.len` 后，第 1 号观察值出现反例。预期 1，实际 0，后置条件 0。模型中反转 Observed 判断也触发 ContractHolds 违规。原始源码未被更改。
+在临时副本把 `        if c <= 32 || c >= 127 || c == ',' || c == ':' { return false; }` 改为 `        if c <= 32 || c >= 127 { return false; }` 后，第 820 号观察值出现反例。预期 0，实际 1，后置条件 1。模型中反转 Observed 判断也触发 ContractHolds 违规。原始源码未被更改。
 
 ## 复核
 
