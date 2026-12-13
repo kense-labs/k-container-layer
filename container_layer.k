@@ -97,3 +97,96 @@ fn apply_delta(items: const File[:], tar: const u8[:], budget: i64, files: File[
     let result = overlay(files, bytes, items, tar, budget, pending, buf); if result != 0 { return result; }
     files.clear(); bytes.clear(); files.append(pending); bytes.append(buf); return 0;
 }
+
+// ---- Snapshotter metadata/mount validators: stargz, fuse-overlayfs, zfs, nix ----
+
+fn estargz_parse_footer(footer: const u8[:], toc_offset: i64&) -> bool {
+    if footer.len != 51 { return false; }
+    if footer[0] != 0x1f || footer[1] != 0x8b || footer[2] != 0x08 || footer[3] != 0x04 { return false; }
+    if footer[10] != 26 || footer[11] != 0 || footer[12] != 'S' || footer[13] != 'G' || footer[14] != 22 || footer[15] != 0 { return false; }
+    if footer[32..38] != "STARGZ" { return false; }
+    var off: i64 = 0;
+    for i in 16 {
+        let c = footer[16 + i];
+        var d: i64 = -1;
+        if c >= '0' && c <= '9' { d = (c - '0') as i64; }
+        else if c >= 'a' && c <= 'f' { d = (c - 'a') as i64 + 10; }
+        else if c >= 'A' && c <= 'F' { d = (c - 'A') as i64 + 10; }
+        if d < 0 { return false; }
+        if i == 0 && d >= 8 { return false; }
+        off = (off << 4) | d;
+    }
+    toc_offset = off;
+    return true;
+}
+
+fn overlayfs_dir_safe(p: const u8[:]) -> bool {
+    if p.len < 2 || p.len > 256 || p[0] != '/' { return false; }
+    for c in p {
+        if c <= 32 || c >= 127 || c == ',' || c == ':' { return false; }
+    }
+    for seg in split(p[1..], '/') {
+        if seg.len == 0 || seg == "." || seg == ".." { return false; }
+    }
+    return true;
+}
+
+fn overlayfs_mount_opts(lowers: const u8[:][:], upper: const u8[:], work: const u8[:], out: u8[>..]&) -> bool {
+    if lowers.len == 0 || lowers.len > 32 { return false; }
+    for i in lowers.len { if !overlayfs_dir_safe(lowers[i]) { return false; } }
+    if !overlayfs_dir_safe(upper) || !overlayfs_dir_safe(work) || upper == work { return false; }
+    var tmp: u8[>..] = str("lowerdir=");
+    for i in lowers.len {
+        if i > 0 { tmp.push(':'); }
+        tmp.append(lowers[i]);
+    }
+    format(tmp, ",upperdir=", upper, ",workdir=", work);
+    out.clear();
+    out.append(tmp[..]);
+    return true;
+}
+
+fn zfs_comp_valid(s: const u8[:]) -> bool {
+    if s.len == 0 || s.len > 64 || s == "." || s == ".." { return false; }
+    for c in s {
+        let ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.' || c == ':';
+        if !ok { return false; }
+    }
+    return true;
+}
+
+fn zfs_dataset_valid(name: const u8[:]) -> bool {
+    if name.len == 0 || name.len > 255 || name[0] == '/' || name[name.len - 1] == '/' || contains(name, '@') { return false; }
+    var comps: i64 = 0;
+    for part in split(name, '/') {
+        if !zfs_comp_valid(part) { return false; }
+        comps += 1;
+    }
+    return comps >= 2;
+}
+
+fn zfs_snapshot_ref(dataset: const u8[:], snap: const u8[:], out: u8[>..]&) -> bool {
+    if !zfs_dataset_valid(dataset) || !zfs_comp_valid(snap) { return false; }
+    if dataset.len + 1 + snap.len > 255 { return false; }
+    out.clear();
+    format(out, dataset, "@", snap);
+    return true;
+}
+
+fn nix_store_path_valid(path: const u8[:]) -> bool {
+    let pref = "/nix/store/";
+    if !starts_with(path, pref) || path.len < pref.len + 34 || path.len > 255 { return false; }
+    let hash = path[pref.len..pref.len + 32];
+    for c in hash {
+        let ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'd') || (c >= 'f' && c <= 'n') || (c >= 'p' && c <= 's') || (c >= 'v' && c <= 'z');
+        if !ok { return false; }
+    }
+    if path[pref.len + 32] != '-' { return false; }
+    let name = path[pref.len + 33..];
+    if name.len == 0 || name[0] == '.' { return false; }
+    for c in name {
+        let ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.' || c == '_' || c == '?' || c == '=';
+        if !ok { return false; }
+    }
+    return true;
+}
