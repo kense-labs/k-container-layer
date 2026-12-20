@@ -1,5 +1,6 @@
 import std;
 import container_layer from "..";
+import container_layer.internal.layer_hash;
 import os;
 fn load(name: const u8[:]) -> u8[>..] { var b = str(""); assert(read_file(str("tests/", name, ".gz"), b)); return b; }
 fn main() {
@@ -39,5 +40,26 @@ fn main() {
     assert(!container_layer::zfs_dataset_valid("singlepool"));
     assert(container_layer::nix_store_path_valid("/nix/store/0123456789abcdfghijklmnpqrsvwxyz-busybox-1.36"));
     assert(!container_layer::nix_store_path_valid("/nix/store/eeee456789abcdfghijklmnpqrsvwxyz-busybox-1.36"));
+    // Exercise GZIP FNAME+FHCRC + stored/fixed deflate, truncated deflate, raw tar (gzip=false), unsupported entry type, missing EOF, and hex a-f/A-F.
+    let gz_layer2 = "\x1f\x8b\x08\x0a\x00\x00\x00\x00\x00\x03\x6c\x61\x79\x65\x72\x2e\x74\x61\x72\x00\x46\x3c\x00\x02\x00\xfd\xff\x00\x00\x63\x60\x18\x05\xa3\x60\x14\x8c\x4c\x00\x00\x2e\xaf\xb5\xef\x00\x04\x00\x00";
+    var f2: container_layer::File[>..] = []; var b2 = str("");
+    assert(container_layer::unpack_layer(gz_layer2, true, "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef", 64, f2, b2) == 0);
+    let gz_trunc = "\x1f\x8b\x08\x00\x00\x00\x00\x00\x00\x03\xfb";
+    assert(container_layer::unpack_layer(gz_trunc, true, "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef", 64, f2, b2) == 2);
+    var raw60 = str(""); for i in 60 { raw60.push(97); }
+    let d60 = str("sha256:", layer_hash::sha256_hex(raw60));
+    assert(container_layer::unpack_layer(raw60, false, d60, 64, f2, b2) == 4);
+    var t1 = str(""); for i in 512 { t1.push(0); }
+    t1[0] = 'a'; t1[124] = '0'; t1[156] = '0';
+    let ust = "ustar"; for i in 5 { t1[257 + i] = ust[i]; }
+    var csum = 0; for j in 512 { csum += if j >= 148 && j < 156 { 32 } else { t1[j] as i64 }; }
+    var c = csum; for i in 6 { t1[153 - i] = (48 + (c & 7)) as u8; c >>= 3; }
+    assert(container_layer::unpack_layer(t1, false, str("sha256:", layer_hash::sha256_hex(t1)), 64, f2, b2) == 4);
+    t1[156] = '2'; csum = 0; for j in 512 { csum += if j >= 148 && j < 156 { 32 } else { t1[j] as i64 }; }
+    c = csum; for i in 6 { t1[153 - i] = (48 + (c & 7)) as u8; c >>= 3; }
+    assert(container_layer::unpack_layer(t1, false, str("sha256:", layer_hash::sha256_hex(t1)), 64, f2, b2) == 5);
+    let hex2 = "000000000001aB00"; for i in 16 { ftr[16 + i] = hex2[i]; }
+    ftr[32] = 'S';
+    assert(container_layer::estargz_parse_footer(ftr[..], off) && off == 0x1ab00);
     print("E2E OK");
 }
