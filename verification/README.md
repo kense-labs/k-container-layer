@@ -1,6 +1,6 @@
 # 有限域契约验证
 
-- 实现提交 `f7eba066deca25745bb960539229aeb5851fd060`，工具 `k v0.8.5 (runtime 05df1a2ae2ee)`
+- 实现提交 `9338c091fa8e3e67a4d63b1e29b3d778d9faf50d`，工具 `k v0.8.5 (runtime 05df1a2ae2ee)`
 - [端到端程序](../tests/e2e.k) 通过。验证范围为解包校验 OCI tar/gzip 文件层与白名单覆盖，并新增面向 stargz-snapshotter、fuse-overlayfs-snapshotter/v2、zfs/v2 与 nix-snapshotter 的 eStargz 尾部解析、overlayfs 挂载选项防注入、ZFS 快照名及 Nix Store 路径校验。
 - [独立判据及枚举](model.k) 生成 864 个观察值，期望为真的有 572 个，为假的有 292 个。
 - 输入边界为保留原 800 项层覆盖与预算判据，新增 16 项 eStargz 尾部、16 项 fuse-overlayfs 挂载防注入、16 项 ZFS 引用及 16 项 Nix Store 路径判据，共 864 项。
