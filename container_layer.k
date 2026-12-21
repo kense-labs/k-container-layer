@@ -3,7 +3,7 @@ import std;
 import .internal.layer_gzip;
 import .internal.layer_hash;
 struct File { name: u8[..256] = "", start: i64 = 0, size: i64 = 0, kind: i64 = 0 }
-fn layer_diagnostic(rc: i64) -> const u8[:] {
+inline fn layer_diagnostic(rc: i64) -> const u8[:] {
     if rc == 0 { return "ok"; } if rc == 1 { return "layer exceeds budget"; } if rc == 2 { return "gzip error"; } if rc == 3 { return "diff ID mismatch"; } if rc == 4 { return "invalid tar"; } if rc == 5 { return "unsupported path or entry"; } return "conflicting layer entries";
 }
 fn octal(s: const u8[:]) -> i64 {
@@ -18,7 +18,7 @@ fn valid(name: const u8[:]) -> bool {
     for c in name { if c < 32 || c == 127 { return false; } }
     for part in split(name, 47) { if part.len == 0 || part == "." || part == ".." { return false; } } return true;
 }
-fn below(path: const u8[:], parent: const u8[:]) -> bool {
+inline fn below(path: const u8[:], parent: const u8[:]) -> bool {
     return parent.len == 0 || (path.len > parent.len && path[parent.len] == 47 && starts_with(path, parent));
 }
 fn parse_tar(data: const u8[:], items: File[>..]&) -> i64 {

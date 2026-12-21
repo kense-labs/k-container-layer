@@ -2,7 +2,7 @@ namespace layer_deflate;
 import std;
 struct Bits { pos: i64 = 0, error: bool = false, }
 struct Tree { counts: i64[16] = [0; 16], items: i64[288] = [0; 288], depth: i64 = 0, }
-fn deflate_diagnostic(rc: i64) -> const u8[:] {
+inline fn deflate_diagnostic(rc: i64) -> const u8[:] {
     let errors = ["ok", "invalid stream", "output limit", "trailing data", "invalid window"];
     if rc < 0 || rc >= errors.len { return "unknown"; } return errors[rc];
 }

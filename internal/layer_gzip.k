@@ -3,9 +3,9 @@ import std;
 import .layer_deflate;
 import .layer_crc;
 struct Member { start: i64, stop: i64, name: i64, end_name: i64, mtime: i64, first: i64, after: i64 }
-fn gzip_diagnostic(rc: i64) -> const u8[:] { if rc == 0 { return "ok"; } if rc == 1 { return "invalid deflate"; } if rc == 2 { return "output limit"; } if rc == 3 { return "bad header"; } if rc == 4 { return "unsafe name"; } if rc == 5 { return "checksum mismatch"; } if rc == 6 { return "size mismatch"; } return "member limit"; }
-fn little(s: const u8[:], p: i64, width: i64) -> i64 { var v = 0; for i in width { v |= (s[p + i] as i64) << (8 * i); } return v; }
-fn safe(name: const u8[:]) -> bool {
+inline fn gzip_diagnostic(rc: i64) -> const u8[:] { if rc == 0 { return "ok"; } if rc == 1 { return "invalid deflate"; } if rc == 2 { return "output limit"; } if rc == 3 { return "bad header"; } if rc == 4 { return "unsafe name"; } if rc == 5 { return "checksum mismatch"; } if rc == 6 { return "size mismatch"; } return "member limit"; }
+inline fn little(s: const u8[:], p: i64, width: i64) -> i64 { var v = 0; for i in width { v |= (s[p + i] as i64) << (8 * i); } return v; }
+inline fn safe(name: const u8[:]) -> bool {
     if name.len == 0 || contains(name, 92) || contains(name, 58) { return false; }
     for part in split(name, 47) { if part.len == 0 || part == "." || part == ".." { return false; } } return true;
 }
